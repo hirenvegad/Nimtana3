@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Nimtana Live Cloud Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Rajdhani:wght@400;500;600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--bg2:#161b24;--bg3:#1e2535;--bg4:#252d3f;--bg5:#2d3650;
+  --border:#2a3347;--border2:#3a4560;
+  --blue:#4a9eff;--blue2:#1a5fcc;--blue-dim:#0d1e3a;
+  --green:#22c55e;--green-dim:#0a2714;
+  --amber:#f59e0b;--amber-dim:#2a1a00;
+  --red:#ef4444;--red-dim:#2a0a0a;
+  --purple:#a78bfa;--purple-dim:#1e1640;
+  --cyan:#06b6d4;--cyan-dim:#042830;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;--text4:#3d4f6b;
+  --font:'Rajdhani',sans-serif;--mono:'IBM Plex Mono',monospace;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px}
+.dash{padding:18px 14px}
+.hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;gap:10px;flex-wrap:wrap}
+.hdr h1{font-size:22px;font-weight:700;letter-spacing:1.5px;color:#fff}
+.hdr p{font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:3px;letter-spacing:.5px}
+.hdr-btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{padding:5px 12px;border-radius:5px;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);font-family:var(--font);font-size:12px;font-weight:600;cursor:pointer;letter-spacing:.5px;transition:all .15s}
+.btn:hover{background:var(--bg4);color:var(--text)}
+.btn.active{background:var(--blue2);border-color:var(--blue);color:#fff}
+.btn.green-btn{background:var(--green-dim);border-color:var(--green);color:var(--green)}
+.btn.green-btn:hover{background:var(--green);color:#000}
+.btn.purple-btn{background:var(--purple-dim);border-color:var(--purple);color:var(--purple)}
+.btn.purple-btn:hover{background:var(--purple);color:#000}
+
+.add-proj-panel{background:var(--bg2);border:1px solid var(--purple);border-radius:8px;padding:14px;margin-bottom:16px;display:none}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group label{font-size:11px;font-family:var(--mono);color:var(--text3)}
+.form-group input,.form-group select{background:var(--bg4);border:1px solid var(--border2);border-radius:5px;padding:6px 10px;color:var(--text);font-family:var(--font);font-size:13px;outline:none}
+.form-group input:focus,.form-group select:focus{border-color:var(--purple)}
+
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:16px}
+.scard{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+.scard .lbl{font-size:10px;color:var(--text3);font-family:var(--mono);letter-spacing:.5px;margin-bottom:5px}
+.scard .val{font-size:20px;font-weight:700}
+.scard .sub{font-size:10px;color:var(--text3);margin-top:2px;font-family:var(--mono)}
+.scard.blue{border-color:#1a3a6e}.scard.blue .val{color:var(--blue)}
+.scard.green{border-color:#0d3a1e}.scard.green .val{color:var(--green)}
+.scard.amber{border-color:#3a2500}.scard.amber .val{color:var(--amber)}
+.scard.purple-card{border-color:#2e1f5e}.scard.purple-card .val{color:var(--purple)}
+
+.overall{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:16px}
+.overall-lbl{font-size:10px;color:var(--text3);font-family:var(--mono);letter-spacing:.5px;margin-bottom:8px}
+.big-bar{height:8px;background:var(--bg4);border-radius:4px;overflow:hidden;margin-bottom:5px}
+.big-fill{height:100%;border-radius:4px;transition:width .8s;background:linear-gradient(90deg,var(--blue2),var(--blue))}
+.bar-row{display:flex;justify-content:space-between;font-size:10px;font-family:var(--mono);color:var(--text3)}
+
+.filters{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.filters input,.filters select{background:var(--bg2);border:1px solid var(--border);border-radius:5px;padding:5px 10px;color:var(--text);font-family:var(--font);font-size:12px;outline:none}
+.filters input{min-width:180px}
+.filters input:focus,.filters select:focus{border-color:var(--blue)}
+
+.proj-hdr{display:grid;grid-template-columns:2fr 1fr 1.1fr 1fr 1fr 1.1fr 0.8fr;gap:8px;padding:6px 12px;font-size:10px;color:var(--text4);font-family:var(--mono);letter-spacing:.5px;border-bottom:1px solid var(--border);margin-bottom:6px}
+.proj{background:var(--bg2);border:1px solid var(--border);border-radius:8px;margin-bottom:8px;overflow:hidden;transition:border-color .15s}
+.proj:hover{border-color:var(--border2)}
+.proj.open{border-color:var(--blue)}
+.proj-top{display:grid;grid-template-columns:2fr 1fr 1.1fr 1fr 1fr 1.1fr 0.8fr;gap:8px;padding:11px 12px;align-items:center;cursor:pointer}
+.pname{font-weight:600;font-size:14px;color:#fff;line-height:1.3}
+.pjobs{font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:2px;word-break:break-all}
+.pperson{font-size:12px;color:var(--text2)}
+.pamount{font-size:12px;font-weight:500;color:var(--text2);font-family:var(--mono)}
+.pexpense{font-size:12px;font-weight:500;color:var(--amber);font-family:var(--mono)}
+.pprofit{font-size:13px;font-weight:700;font-family:var(--mono)}
+.pprofit.prof-positive{color:var(--green)}
+.pprofit.prof-negative{color:var(--red)}
+.pdeadline{font-size:10px;font-family:var(--mono)}
+.dl-ok{color:var(--green)}.dl-warn{color:var(--amber)}.dl-over{color:var(--red)}
+.mbar-bg{height:5px;background:var(--bg4);border-radius:3px;overflow:hidden;margin-bottom:3px}
+.mbar-fill{height:100%;border-radius:3px;transition:width .4s}
+.mpct{font-size:10px;font-family:var(--mono);color:var(--text3)}
+
+.expand{display:none;border-top:1px solid var(--border);padding:14px}
+.proj.open .expand{display:block}
+
+.fin-editor-container {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;background:var(--bg3);padding:10px;border-radius:6px;border:1px solid var(--border2);margin-bottom:14px}
+.fin-edit-box{display:flex;flex-direction:column;gap:4px}
+.fin-edit-box label{font-size:10px;font-family:var(--mono);color:var(--text3);letter-spacing:.3px}
+.fin-edit-box input{background:var(--bg);border:1px solid var(--border2);border-radius:4px;padding:6px 10px;color:#fff;font-family:var(--mono);font-size:12px;outline:none}
+.fin-edit-box input:focus{border-color:var(--amber)}
+.fin-read-val{font-size:13px;font-weight:600;font-family:var(--mono);margin-top:6px}
+
+.main-task{margin-bottom:8px;border:1px solid var(--border);border-radius:7px;overflow:hidden}
+.main-task-hdr{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--bg3);cursor:pointer;user-select:none}
+.main-task-hdr:hover{background:var(--bg4)}
+.main-num{width:22px;height:22px;border-radius:4px;background:var(--bg4);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:10px;font-family:var(--mono);color:var(--text3);flex-shrink:0}
+.main-task.mt-done .main-num{background:var(--green-dim);border-color:var(--green);color:var(--green)}
+.main-task.mt-active .main-num{background:var(--blue-dim);border-color:var(--blue);color:var(--blue)}
+.main-label{font-size:13px;font-weight:700;letter-spacing:.8px;flex:1;color:var(--text)}
+.main-task.mt-done .main-label{color:var(--green)}
+.main-task.mt-active .main-label{color:var(--blue)}
+.main-prog{font-size:10px;font-family:var(--mono);color:var(--text3);margin-left:auto}
+.main-task.mt-done .main-prog{color:var(--green)}
+.main-task.mt-active .main-prog{color:var(--blue)}
+.chevron{font-size:10px;color:var(--text3);transition:transform .2s;margin-left:6px}
+.main-task.mt-open .chevron{transform:rotate(180deg)}
+.main-direct-box{width:16px;height:16px;border-radius:3px;border:1.5px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:10px;margin-left:auto;font-weight:bold}
+.main-task.mt-done .main-direct-box{background:var(--green);border-color:var(--green);color:#000}
+.main-body{display:none;padding:10px 12px;background:var(--bg2)}
+.main-task.mt-open .main-body{display:block}
+
+.sub-task{margin-bottom:8px}
+.sub-task-hdr{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg3);border-radius:6px;border:1px solid var(--border);cursor:pointer;user-select:none}
+.sub-task-hdr:hover{border-color:var(--border2)}
+.sub-label{font-size:12px;font-weight:600;flex:1;color:var(--text2);letter-spacing:.3px}
+.sub-task.st-done .sub-label{color:var(--green)}
+.sub-task.st-active .sub-label{color:var(--cyan)}
+.sub-prog{font-size:10px;font-family:var(--mono);color:var(--text3)}
+.sub-check-icon{width:16px;height:16px;border-radius:3px;border:1.5px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0}
+.sub-task.st-done .sub-check-icon{background:var(--green);border-color:var(--green);color:#000}
+.sub-task.st-active .sub-check-icon{border-color:var(--cyan);color:var(--cyan)}
+.sub-chevron{font-size:9px;color:var(--text3);transition:transform .2s}
+.sub-task.st-open .sub-chevron{transform:rotate(180deg)}
+.checklist{padding:6px 8px 4px 8px;background:var(--bg);border-radius:0 0 5px 5px;display:none;border:1px solid var(--border);border-top:none;margin-top:-1px}
+.sub-task.st-open .checklist{display:block}
+.cl-item{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:4px;cursor:pointer;transition:background .1s}
+.cl-item:hover{background:var(--bg3)}
+.cl-item.cl-done{opacity:.7}
+.cl-box{width:14px;height:14px;border-radius:3px;border:1.5px solid var(--border2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:8px;transition:all .15s}
+.cl-item.cl-done .cl-box{background:var(--green);border-color:var(--green);color:#000}
+.cl-text{font-size:12px;color:var(--text2)}
+.cl-item.cl-done .cl-text{color:var(--text3);text-decoration:line-through}
+
+.change-box-container {display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0;background:var(--bg);padding:10px;border-radius:6px;border:1px solid var(--border)}
+@media(max-width:768px){.change-box-container{grid-template-columns:1fr}}
+.change-box-lbl{font-size:11px;font-family:var(--mono);color:var(--text3);margin-bottom:3px}
+.change-input{width:100%;background:var(--bg2);border:1px solid var(--border2);border-radius:4px;padding:5px 8px;color:var(--text);font-family:var(--font);font-size:12px;outline:none}
+.change-input:focus{border-color:var(--cyan)}
+
+.remark-row{display:flex;gap:8px;margin-top:14px}
+.remark-input{flex:1;background:var(--bg4);border:1px solid var(--border2);border-radius:5px;padding:6px 10px;color:var(--text);font-family:var(--font);font-size:12px;outline:none}
+.remark-input:focus{border-color:var(--blue)}
+.save-btn{padding:6px 12px;background:var(--blue2);border:none;border-radius:5px;color:#fff;font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px}
+.save-btn:hover{background:var(--blue)}
+.delete-btn{padding:6px 12px;background:var(--red-dim);border:1px solid var(--red);border-radius:5px;color:var(--red);font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px}
+.delete-btn:hover{background:var(--red);color:#000}
+
+@media(max-width:1150px){
+  .proj-hdr, .proj-top {grid-template-columns:2.2fr 1.2fr 1.2fr 1fr 1fr; gap:6px}
+  .pexpense, .pprofit {display:none}
+}
+@media(max-width:640px){
+  .proj-hdr{display:none}
+  .proj-top{grid-template-columns:1fr 90px;gap:6px}
+  .pperson, .pdeadline, .pamount, .mbar-bg, .mpct{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="dash">
+<div class="hdr">
+  <div><h1>NIMTANA LIVE CLOUD DASHBOARD</h1><p>REAL-TIME SYNCHRONIZED TOWN PLANNING ENVIRONMENT</p></div>
+  <div class="hdr-btns">
+    <button class="btn purple-btn" onclick="toggleForm()">+ ADD PROJECT</button>
+    <button class="btn green-btn" onclick="triggerImport()">IMPORT INITIAL FILE</button>
+    <input type="file" id="importFile" style="display:none" accept=".json" onchange="importData(event)">
+    <button class="btn active" id="f-all" onclick="fp('all')">ALL</button>
+    <button class="btn" id="f-hiren" onclick="fp('Hiren Vegad')">HIREN</button>
+    <button class="btn" id="f-jay" onclick="fp('Jay Shrimankar')">JAY</button>
+  </div>
+</div>
+
+<div class="add-proj-panel" id="addProjPanel">
+  <div class="form-grid">
+    <div class="form-group">
+      <label>TP Scheme Description</label>
+      <input type="text" id="new_name" placeholder="e.g., TP - 30 Core Demarcation">
+    </div>
+    <div class="form-group">
+      <label>Job ID Reference Code</label>
+      <input type="text" id="new_jobs" placeholder="e.g., 2605002HYJ">
+    </div>
+    <div class="form-group">
+      <label>Assigned Lead Engineer</label>
+      <select id="new_person">
+        <option value="Hiren Vegad">Hiren Vegad</option>
+        <option value="Jay Shrimankar">Jay Shrimankar</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Work Order Gross Value (₹)</label>
+      <input type="number" id="new_amount" placeholder="950000">
+    </div>
+    <div class="form-group">
+      <label>Running Material Expense (₹)</label>
+      <input type="number" id="new_expense" value="0">
+    </div>
+    <div class="form-group">
+      <label>Target Delivery Date</label>
+      <input type="date" id="new_deadline">
+    </div>
+  </div>
+  <div style="display:flex; justify-content:flex-end; gap:8px;">
+    <button class="btn" onclick="toggleForm()">Cancel</button>
+    <button class="btn" style="background:var(--purple); color:#fff;" onclick="createNewProject()">Push to Cloud</button>
+  </div>
+</div>
+
+<div class="summary" id="sc"></div>
+<div class="overall">
+  <div class="overall-lbl">OVERALL ENGINE PIPELINE PROGRESS</div>
+  <div class="big-bar"><div class="big-fill" id="of" style="width:0%"></div></div>
+  <div class="bar-row"><span id="op">Connecting...</span><span id="os">Fetching cloud database metrics</span></div>
+</div>
+<div class="filters">
+  <input type="text" id="srch" placeholder="Search parameters..." oninput="render()">
+  <select id="stf" onchange="render()">
+    <option value="all">All Status Profiles</option>
+    <option value="not-started">Not Started</option>
+    <option value="in-progress">In Progress</option>
+    <option value="completed">Completed Closeout</option>
+  </select>
+</div>
+
+<div class="proj-hdr">
+  <div>CORE NIMTANA TARGET WORKLOAD</div>
+  <div>ASSIGNED TO</div>
+  <div>SOP PROGRESS</div>
+  <div>GROSS VALUE</div>
+  <div>RUNNING COSTS</div>
+  <div>NET LIQUID PROFIT (-18% GST)</div>
+  <div>DUE DATE</div>
+</div>
+<div id="pl"></div>
+</div>
+
+<script>
+function toggleForm() {
+  var panel = document.getElementById('addProjPanel');
+  if (panel) panel.style.display = (panel.style.display === 'block') ? 'none' : 'block';
+}
+
+function triggerImport() { 
+  var inputEl = document.getElementById('importFile');
+  if (inputEl) inputEl.click(); 
+}
+
+const SOP = [
+  { id: 'M1', label: '1. REQUIREMENT', checklist: [] },
+  { id: 'M2', label: '2. TECHNICAL APPROVAL', checklist: [] },
+  { id: 'M3', label: '3. FINANCIAL APPROVAL', checklist: [] },
+  { id: 'M4', label: '4. WORK ORDER ALLOCATION', checklist: ['Amount verified', 'T.P. Scheme area verified', 'Time limit noted', 'Issue date noted', 'Remark registered'] },
+  { id: 'M5', label: '5. AGREEMENT - FIXED DEPOSIT - STAMPDUTY', checklist: ['Fixed Deposit (FD) submitted', 'Stamp Duty paid', 'Name on stamp verified for both parties'] },
+  { id: 'M6', label: '6. TP SCHEME STUDY - REMARK', checklist: [] },
+  { id: 'M7', label: '7. METHODOLOGY - REMARK', checklist: [] },
+  { id: 'M8', label: '8. GETTING DATA FROM AUTHORITY IN MAIL', checklist: [] },
+  { id: 'M9', label: '9. FIELD SURVEY', checklist: ['Static point established', 'TBM (Temporary Bench Mark) establishment', 'T.P. scheme boundary identification', 'Gamtal measurement', 'Existing structure location mapping', 'Existing layout verification', 'Existing all type road survey', 'Water body containment verification', 'Utility mapping (Drainage, Water, Gas, etc.)', 'Adjoining scheme boundary matching', 'Non-TP Tippan measure adjoining survey numbers'] },
+  {
+    id: 'M10', label: '10. OFFICE WORK',
+    groups: [
+      { id: 'M10-G1', label: 'Drafting Deliverables', items: ['Layout drafting', 'Layout matching field - layout - final plot'] },
+      { id: 'M10-G2', label: 'Sub Checklist in Layout Matching', items: ['1. Layout number', '2. Layout area', '3. Survey number area', '4. Final plot area', '5. Remarks logged', '6. Changes required (Yes/No)'] },
+      { id: 'M10-G3', label: 'Boundary & Overlay Checks', items: ['T.P. scheme boundary matching', 'Overlap identification', 'Existing utility positioning', 'Lake boundary synchronization', 'Review whole scheme layout'] }
+    ]
+  },
+  { id: 'M11', label: '11. JOINT MEETING WITH AUTHORITY', checklist: [] },
+  { id: 'M12', label: '12. IDENTIFY CHANGES & SUBMIT PROPOSAL TO AUTHORITY', checklist: [], isChangeBoxTracker: true },
+  { id: 'M13', label: '13. ASK AUTHORITY FOR DILR LETTER', checklist: [] },
+  { id: 'M14', label: '14. SUBMIT DILR CHALLAN TO BMC', checklist: [] },
+  { id: 'M15', label: '15. BMC RECEIPT SUBMIT AT DILR', checklist: [] },
+  { id: 'M16', label: '16. ASK AUTHORITY FOR FINAL DATA', checklist: ['CAD File structural format', 'Area Table breakdown matrix'] },
+  { id: 'M17', label: '17. DEMARCATION OF FINAL FILE', checklist: ['Demarcation start letter issued to authority', 'TBM check & validation', 'Pole procurement / purchase completed', 'Labour deployment organized', 'Soft marking deployment', 'Hard marking setting', 'Marking QC check completed', 'Demarcation end letter issued to authority with coordinates', 'Mismatch reporting / exception note logged'] },
+  { id: 'M18', label: '18. PREPARATION OF DRAWINGS', checklist: [] },
+  { id: 'M19', label: '19. CHECKING OF DRAWINGS INTERNAL', checklist: [] },
+  { id: 'M20', label: '20. CHECKING OF DRAWING AT AUTHORITY', checklist: [] },
+  { id: 'M21', label: '21. FINAL CONFIRMATION BY AUTHORITY', checklist: [] },
+  { id: 'M22', label: '22. PRINTING', checklist: [] },
+  { id: 'M23', label: '23. SUBMIT 1 SET TO DILR', checklist: [] },
+  { id: 'M24', label: '24. CHECKING OF DEMARCATION TO BMC/DILR/NAGARNIYOJAK', checklist: ['BMC Engineering Department review', 'DILR Surveyor evaluation', 'Nagarniyojak (Town Planner) field inspection'] },
+  { id: 'M25', label: '25. TAKE ROJKAM AT FIELD BY ALL AUTHORITY', checklist: [] },
+  { id: 'M26', label: '26. STORE ALL MARKED POLE IMAGE IN KMZ AND SUBMIT BY MAIL', checklist: ['Store all physical marked pole photographs in KMZ mapping', 'Submit structured KMZ payload via official corporate email'] },
+  { id: 'M27', label: '27. INWARD MARKING DONE LETTER TO ALL RELATED AUTHORITY', checklist: [] },
+  { id: 'M28', label: '28. SUBMIT BILL AT BMC', checklist: [] },
+  { id: 'M29', label: '29. DO INTERACTION FOR NIMTANA AT DILR OFFICE', checklist: [] }
+];
+
+// ─── CREDENTIAL RE-ENTRY HUB ────────────────────────────────────────────────
+const SUPABASE_URL = "https://mwwiexilxwudyttntyaq.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cdDX1-ls2RsBhXqdYO43xQ_Mv2p3fjZ";
+
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let PROJECTS = []; let ST = {}; let EXP = null; let MT_OPEN = {}; let ST_OPEN = {}; let PF = 'all';
+
+async function loadCloudData() {
+  try {
+    let { data: dbProj, error: err1 } = await supabase.from('nimtana_projects').select('*').order('deadline', { ascending: false });
+    let { data: dbProg, error: err2 } = await supabase.from('nimtana_progress').select('*');
+    
+    if (err1 || err2) {
+       document.getElementById('op').textContent = "Security Clearance Hold";
+       document.getElementById('os').textContent = "Check Supabase SQL Editor privilege settings.";
+       return;
+    }
+
+    PROJECTS = dbProj || []; ST = {};
+    if (dbProg) {
+      dbProg.forEach(row => {
+        ST[row.project_id] = { items: row.items || {}, remarks: row.remarks || {}, changes: row.changes || {} };
+      });
+    }
+    render();
+  } catch (err) { 
+    console.error(err);
+    document.getElementById('op').textContent = "Offline / Connection Stop";
+  }
+}
+
+async function cloudSyncProgress(pid) {
+  if (!ST[pid]) return;
+  await supabase.from('nimtana_progress').upsert({
+    project_id: pid, items: ST[pid].items || {}, remarks: ST[pid].remarks || {}, changes: ST[pid].changes || {}
+  });
+}
+
+function initP(pid){ if(!ST[pid]) ST[pid]={items:{},remarks:{},changes:{}}; }
+function BayIsDone(pid, key){ initP(pid); return !!ST[pid].items[key]; }
+
+async function toggleItem(pid, key, e) {
+  if (e) e.stopPropagation();
+  initP(pid);
+  ST[pid].items[key] = !ST[pid].items[key];
+  render();
+  await cloudSyncProgress(pid);
+}
+
+function getMetrics(pid){
+  let total = 0, done = 0;
+  SOP.forEach(mt => {
+    if (mt.groups) {
+      mt.groups.forEach(g => {
+        g.items.forEach((_, idx) => {
+          total++; if(BayIsDone(pid, g.id + '-' + idx)) done++;
+        });
+      });
+    } else if (mt.checklist && mt.checklist.length > 0) {
+      mt.checklist.forEach((_, idx) => {
+        total++; if(BayIsDone(pid, mt.id + '-' + idx)) done++;
+      });
+    } else {
+      total++; if(BayIsDone(pid, mt.id + '-direct')) done++;
+    }
+  });
+  return { total, done, pct: total ? Math.round(done / total * 100) : 0 };
+}
+
+function getStatus(pid){
+  const m = getMetrics(pid);
+  if(m.done === 0) return 'not-started';
+  if(m.done === m.total) return 'completed';
+  return 'in-progress';
+}
+
+function barColor(pct){
+  if(pct===100) return 'var(--green)';
+  if(pct>60) return 'var(--blue)';
+  if(pct>15) return 'var(--amber)';
+  return 'var(--red)';
+}
+
+function dlClass(dl){
+  if(!dl) return '';
+  const diff = (new Date(dl) - new Date()) / 864e5;
+  if(diff < 0) return 'dl-over';
+  if(diff < 30) return 'dl-warn';
+  return 'dl-ok';
+}
+
+function fmtDate(dl){
+  if(!dl) return '—';
+  return new Date(dl).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'});
+}
+function fmtAmt(a) { return '₹' + Math.round(a).toLocaleString('en-IN'); }
+
+function calculateProjectFinancials(amount, expense) {
+  let gross = parseFloat(amount) || 0; let exp = parseFloat(expense) || 0;
+  let gst = gross * 0.18; let netProfit = gross - gst - exp;
+  return { gross, gst, exp, netProfit, margin: gross > 0 ? Math.round((netProfit / gross) * 100) : 0 };
+}
+
+async function createNewProject() {
+  let name = document.getElementById('new_name').value.trim();
+  let jobs = document.getElementById('new_jobs').value.trim();
+  let person = document.getElementById('new_person').value;
+  let amount = parseFloat(document.getElementById('new_amount').value) || 0;
+  let expense = parseFloat(document.getElementById('new_expense').value) || 0;
+  let deadline = document.getElementById('new_deadline').value;
+
+  if(!name || !jobs) { alert("Data profiles empty."); return; }
+  let newId = 'P-' + Date.now();
+
+  await supabase.from('nimtana_projects').insert({ id: newId, name, jobs, person, amount, expense, deadline });
+  await supabase.from('nimtana_progress').insert({ project_id: newId, items: {}, remarks: {}, changes: {} });
+  toggleForm(); await loadCloudData();
+}
+
+async function deleteProject(pid, name) {
+  if(confirm(`Wipe "${name}"?`)) {
+    await supabase.from('nimtana_projects').delete().eq('id', pid);
+    EXP = null; await loadCloudData();
+  }
+}
+
+async function updateLiveFinancialField(pid, key, value) {
+  let p = PROJECTS.find(proj => proj.id === pid);
+  if(p) {
+    p[key] = parseFloat(value) || 0;
+    let fin = calculateProjectFinancials(p.amount, p.expense);
+    document.getElementById(`calc-gst-${pid}`).textContent = fmtAmt(fin.gst);
+    document.getElementById(`calc-net-${pid}`).textContent = `${fmtAmt(fin.netProfit)} (${fin.margin}%)`;
+    updateSummary();
+    await supabase.from('nimtana_projects').update({ [key]: p[key] }).eq('id', pid);
+  }
+}
+
+async function importData(event) {
+  let file = event.target.files[0]; if (!file) return;
+  let reader = new FileReader();
+  reader.onload = async function(e) {
+    try {
+      let parsed = JSON.parse(e.target.result);
+      if(parsed.projects && parsed.progress) {
+        for(let p of parsed.projects) await supabase.from('nimtana_projects').upsert(p);
+        for(let pid in parsed.progress){
+          await supabase.from('nimtana_progress').upsert({
+            project_id: pid, items: parsed.progress[pid].items || {}, remarks: parsed.progress[pid].remarks || {}, changes: parsed.progress[pid].changes || {}
+          });
+        }
+        alert("SOP System Synced Cleanly."); await loadCloudData();
+      }
+    } catch (err) { alert("Data block issue."); }
+  };
+  reader.readAsText(file);
+}
+
+function updateSummary(){
+  let ns=0, ip=0, cp=0; let totalGross = 0, totalExpense = 0, totalNetProfit = 0;
+  const filtered = PROJECTS.filter(p => PF === 'all' || p.person === PF);
+  
+  filtered.forEach(p => {
+    const s = getStatus(p.id); if(s==='not-started') ns++; else if(s==='in-progress') ip++; else cp++;
+    let fin = calculateProjectFinancials(p.amount, p.expense);
+    totalGross += fin.gross; totalExpense += fin.exp; totalNetProfit += fin.netProfit;
+  });
+
+  document.getElementById('sc').innerHTML = `
+    <div class="scard blue"><div class="lbl">TOTAL REVENUE BOOK</div><div class="val">${fmtAmt(totalGross)}</div><div class="sub">${filtered.length} TP Schemes</div></div>
+    <div class="scard amber"><div class="lbl">TOTAL FIELD COSTS</div><div class="val">${fmtAmt(totalExpense)}</div><div class="sub">Spent Logged</div></div>
+    <div class="scard green"><div class="lbl">NET PROFIT MARGIN</div><div class="val">${fmtAmt(totalNetProfit)}</div><div class="sub">Yield Total: ${totalGross > 0 ? Math.round((totalNetProfit / totalGross) * 100) : 0}%</div></div>
+    <div class="scard purple-card"><div class="lbl">NIMTANA PIPELINE</div><div class="val">${ip} Active</div><div class="sub">${cp} Settled · ${ns} Backlog</div></div>`;
+  
+  let ad=0, at=0; filtered.forEach(p => { const m = getMetrics(p.id); ad += m.done; at += m.total; });
+  const pct = at ? Math.round(ad / at * 100) : 0;
+  document.getElementById('of').style.width = pct + '%';
+  document.getElementById('of').style.background = `linear-gradient(90deg,var(--blue2),${barColor(pct)})`;
+  document.getElementById('op').textContent = pct + '%';
+  document.getElementById('os').textContent = ad + ' / ' + at + ' tasks satisfied';
+}
+
+function render(){
+  const srch = (document.getElementById('srch').value || '').toLowerCase();
+  const sf = document.getElementById('stf').value;
+  const pl = document.getElementById('pl'); pl.innerHTML = '';
+  const filtered = PROJECTS.filter(p => (PF === 'all' || p.person === PF) && (!srch || p.name.toLowerCase().includes(srch) || p.jobs.toLowerCase().includes(srch)) && (sf === 'all' || getStatus(p.id) === sf));
+  
+  if(!filtered.length){
+    pl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text3);font-family:var(--mono);font-size:12px">NO ACCOUNT CONFIGURATIONS DATA ROWS FOUND</div>';
+    updateSummary(); return;
+  }
+
+  filtered.forEach(p => {
+    const pr = getMetrics(p.id); const isOpen = EXP === p.id; const dc = dlClass(p.deadline); const fin = calculateProjectFinancials(p.amount, p.expense);
+    const div = document.createElement('div'); div.className = 'proj' + (isOpen ? ' open' : ''); div.id = 'proj-' + p.id;
+    let sopHtml = '';
+
+    SOP.forEach((mt, mti) => {
+      const isDirectClick = (!mt.groups && (!mt.checklist || mt.checklist.length === 0));
+      let mtClass = ''; let rightControlHtml = ''; let bodyHtml = '';
+
+      if (isDirectClick) {
+        const done = BayIsDone(p.id, mt.id + '-direct'); mtClass = done ? 'mt-done' : '';
+        rightControlHtml = `<div class="main-direct-box">${done ? '✓' : ''}</div>`;
+        if(mt.isChangeBoxTracker) {
+          let boxesHtml = `<div class="change-box-container" onclick="event.stopPropagation()">`;
+          for(let i = 1; i <= 10; i++){
+            boxesHtml += `<div><div class="change-box-lbl">AUTHORITY CHANGE NOTE ${String(i).padStart(2, '0')}</div>
+              <input type="text" class="change-input" id="chg-${p.id}-${i}" placeholder="..." value="${ST[p.id]?.changes?.['c' + i] || ''}"></div>`;
+          }
+          bodyHtml = `<div class="main-body" style="display:block; background:transparent; padding:4px 0 10px 0;">${boxesHtml}</div></div>`;
+        }
+      } else {
+        let totalItems = 0, doneItems = 0; if (MT_OPEN[p.id]?.[mt.id]) mtClass += ' mt-open';
+        if (mt.groups) { 
+          mt.groups.forEach(g => {
+            let subTotal = g.items.length, subDone = 0;
+            let clHtml = g.items.map((cl, ci) => {
+              const d = BayIsDone(p.id, g.id + '-' + ci); if(d) { subDone++; doneItems++; } totalItems++;
+              return `<div class="cl-item${d ? ' cl-done' : ''}" onclick="toggleItem('${p.id}','${g.id}-${ci}',event)"><div class="cl-box">${d ? '✓' : ''}</div><span class="cl-text">${cl}</span></div>`;
+            }).join('');
+            bodyHtml += `<div class="sub-task ${(subDone===subTotal)?'st-done':subDone>0?'st-active':''} ${ST_OPEN[p.id]?.[g.id]?'st-open':''}">
+              <div class="sub-task-hdr" onclick="toggleST('${p.id}','${g.id}',event)"><div class="sub-check-icon">${subDone===subTotal?'✓':subDone>0?'◑':''}</div><span class="sub-label">${g.label}</span><span class="sub-prog">${subDone}/${subTotal}</span><span class="sub-chevron">▼</span></div><div class="checklist">${clHtml}</div></div>`;
+          });
+        } else {
+          let clHtml = mt.checklist.map((cl, ci) => {
+            const d = BayIsDone(p.id, mt.id + '-' + ci); if(d) doneItems++; totalItems++;
+            return `<div class="cl-item${d ? ' cl-done' : ''}" onclick="toggleItem('${p.id}','${mt.id}-${ci}',event)"><div class="cl-box">${d ? '✓' : ''}</div><span class="cl-text">${cl}</span></div>`;
+          }).join('');
+          bodyHtml = `<div class="checklist" style="display:block; border:none; margin:0; padding:4px 6px;">${clHtml}</div>`;
+        }
+        if (doneItems === totalItems && totalItems > 0) mtClass += ' mt-done'; else if (doneItems > 0) mtClass += ' mt-active';
+        rightControlHtml = `<span class="main-prog">${doneItems}/${totalItems}</span><span class="chevron">▼</span>`;
+        bodyHtml = `<div class="main-body">${bodyHtml}</div>`;
+      }
+      sopHtml += `<div class="main-task ${mtClass}"><div class="main-task-hdr" onclick="${isDirectClick?`toggleItem('${p.id}','${mt.id}-direct',event)`:`toggleMT('${p.id}','${mt.id}',event)`}"><div class="main-num">${mti+1}</div><span class="main-label">${mt.label}</span>${rightControlHtml}</div>${bodyHtml}</div>`;
+    });
+
+    let profitClass = fin.netProfit >= 0 ? 'prof-positive' : 'prof-negative';
+    div.innerHTML = `
+      <div class="proj-top" onclick="toggleEXP('${p.id}')">
+        <div><div class="pname">${p.name}</div><div class="pjobs">${p.jobs}</div></div><div class="pperson">${p.person}</div>
+        <div><div class="mbar-bg"><div class="mbar-fill" style="width:${pr.pct}%;background:${barColor(pr.pct)}"></div></div><div class="mpct">${pr.pct}% · ${pr.done}/${pr.total} metrics</div></div>
+        <div class="pamount">${fmtAmt(fin.gross)}</div><div class="pexpense">${fmtAmt(fin.exp)}</div><div class="pprofit ${profitClass}">${fmtAmt(fin.netProfit)} <span style="font-size:10px; font-weight:normal; color:var(--text3)">(${fin.margin}%)</span></div><div class="pdeadline ${dc}">${fmtDate(p.deadline)}</div>
+      </div>
+      <div class="expand" onclick="event.stopPropagation()">
+        <div class="fin-editor-container">
+          <div class="fin-edit-box"><label>GROSS ALLOCATION (₹)</label><input type="number" value="${p.amount}" onchange="updateLiveFinancialField('${p.id}','amount',this.value)"></div>
+          <div class="fin-edit-box"><label>FIELD COSTS (₹)</label><input type="number" value="${p.expense||0}" onchange="updateLiveFinancialField('${p.id}','expense',this.value)"></div>
+          <div class="fin-edit-box"><label>GST (18%)</label><div class="fin-read-val" style="color:var(--text3)" id="calc-gst-${p.id}">${fmtAmt(fin.gst)}</div></div>
+          <div class="fin-edit-box"><label>NET RETURN</label><div class="fin-read-val ${profitClass}" style="font-weight:700" id="calc-net-${p.id}">${fmtAmt(fin.netProfit)} (${fin.margin}%)</div></div>
+        </div>
+        ${sopHtml}
+        <div class="remark-row"><button class="delete-btn" onclick="deleteProject('${p.id}','${p.name.replace(/'/g,"\\'")}')">DELETE</button>
+          <input class="remark-input" placeholder="Remarks..." value="${ST[p.id]?.remarks?.general||''}" id="rem-${p.id}"><button class="save-btn" onclick="saveProjectData('${p.id}')">SAVE ALL FIELDS</button></div>
+      </div>`;
+    pl.appendChild(div);
+  });
+  updateSummary();
+}
+
+function toggleEXP(pid){ EXP=(EXP===pid)?null:pid; render(); }
+function toggleMT(pid,mid,e){ e.stopPropagation(); if(!MT_OPEN[pid]) MT_OPEN[pid]={}; MT_OPEN[pid][mid]=!MT_OPEN[pid][mid]; render(); }
+function toggleST(pid,sid,e){ e.stopPropagation(); if(!ST_OPEN[pid]) ST_OPEN[pid]={}; ST_OPEN[pid][sid]=!ST_OPEN[pid][sid]; render(); }
+function fp(p){ PF=p; ['all','hiren','jay'].forEach(x=>document.getElementById('f-'+x)?.classList.remove('active')); const m={'all':'f-all','Hiren Vegad':'f-hiren','Jay Shrimankar':'f-jay'}; document.getElementById(m[p])?.classList.add('active'); render(); }
+
+async function saveProjectData(pid){
+  initP(pid); ST[pid].remarks.general = document.getElementById('rem-'+pid).value;
+  for(let i=1; i<=10; i++){ let el=document.getElementById(`chg-${pid}-${i}`); if(el) ST[pid].changes['c'+i]=el.value; }
+  render(); await cloudSyncProgress(pid);
+  const b=document.querySelector('#proj-'+pid+' .save-btn');
+  if(b){ b.textContent='CLOUD SYNCED ✓'; b.style.background='var(--green)'; setTimeout(()=>{ b.textContent='SAVE ALL FIELDS'; b.style.background='var(--blue2)'; },1500); }
+}
+
+loadCloudData();
+supabase.channel('custom-all-channel')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'nimtana_projects' }, loadCloudData)
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'nimtana_progress' }, loadCloudData)
+  .subscribe();
+</script>
+</body>
+</html>
